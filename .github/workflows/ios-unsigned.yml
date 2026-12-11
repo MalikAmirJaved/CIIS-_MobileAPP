@@ -15,11 +15,12 @@ concurrency:
 
 jobs:
   build:
-    # macos-latest (arm64) often has no free capacity; try two runner types in parallel.
+    # Expo SDK 58 needs Xcode 27 -> macOS 26 on Apple silicon. Intel runners only have Xcode 26.x.
+    # Free arm64 runners are often busy; the job is cancelled if none is free within ~15 min.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel]
+        runner: [macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
@@ -31,10 +32,13 @@ jobs:
 
       - name: Use newest Xcode on the runner
         run: |
+          ls -d /Applications/Xcode*.app
           XC=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
           echo "Using $XC"
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
+          if [ "$MAJOR" -lt 27 ]; then echo "::error::Expo SDK 58 needs Xcode 27+, runner has $MAJOR"; exit 1; fi
 
       - uses: actions/setup-node@v4
         with:
@@ -43,22 +47,6 @@ jobs:
 
       - name: Install JS dependencies
         run: npm ci
-
-      - name: Let expo-modules-jsi build with Xcode 26 (CI only)
-        # Expo SDK 58's expo-modules-jsi is written for Xcode 27 (Swift 6.4). The free
-        # macOS runners that are actually available ship Xcode 26.x (Swift 6.2), where
-        # Swift 6 mode turns one "sending ... risks causing data races" check into an error.
-        # Swift 5 language mode reports it as a warning instead. Skipped on Xcode 27+.
-        run: |
-          MAJOR=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
-          F=node_modules/expo-modules-jsi/apple/Package.swift
-          if [ "$MAJOR" -lt 27 ]; then
-            grep -q 'swiftLanguageModes: \[.v6\]' "$F"
-            sed -i '' 's/swiftLanguageModes: \[.v6\]/swiftLanguageModes: [.v5]/' "$F"
-            grep -n 'swiftLanguageModes' "$F"
-          else
-            echo "Xcode $MAJOR: no patch needed"
-          fi
 
       - name: Generate native iOS project
         run: npx expo prebuild -p ios --clean

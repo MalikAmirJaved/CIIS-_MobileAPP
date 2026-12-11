@@ -31,6 +31,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# public update-signing certificate is needed by app.json (updates.codeSigningCertificate)
+!code-signing/certificate.pem
 
 # local env files (machine-specific overrides, never uploaded)
 .env*.local
@@ -41,4 +43,3 @@ yarn-error.*
 # generated native folders
 /ios
 /android
-package-lock.json

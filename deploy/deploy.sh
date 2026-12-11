@@ -58,7 +58,7 @@ echo "website: $WEB_DIR"
 
 echo "== publish update =="
 rm -rf dist
-npx expo export -p android --output-dir dist
+npx expo export -p android -p ios --output-dir dist
 DEST="$UPDATES_SERVER_DIR/updates/$RUNTIME/$(date +%s)"
 mkdir -p "$DEST"
 cp -r dist/. "$DEST/"
@@ -68,4 +68,7 @@ echo "published: $DEST"
 echo "== check =="
 curl -s -o /dev/null -w "manifest: %{http_code}\n" \
   -H "expo-runtime-version: $RUNTIME" -H "expo-platform: android" -H "expo-protocol-version: 1" \
+  "$PUBLIC_URL/updates/api/manifest"
+curl -s -o /dev/null -w "manifest (ios): %{http_code}\n" \
+  -H "expo-runtime-version: $RUNTIME" -H "expo-platform: ios" -H "expo-protocol-version: 1" \
   "$PUBLIC_URL/updates/api/manifest"

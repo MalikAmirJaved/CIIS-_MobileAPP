@@ -15,10 +15,12 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "CIIS keeps sharing your duty location in the background so your route is recorded throughout your shift.",
         "UIBackgroundModes": [
           "location",
-          "fetch",
-          "location",
           "fetch"
         ]
+      },
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {

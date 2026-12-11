@@ -1,0 +1,76 @@
+name: iOS build (unsigned IPA)
+
+# Builds an UNSIGNED .ipa on GitHub's free macOS runners.
+# An unsigned IPA does not install on an iPhone by itself: it must be signed on install,
+# e.g. with Sideloadly using the employee's own Apple ID (free accounts: app expires after 7 days).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_API_BASE_URL: https://pakistancustomsapp.clickmasters.pk
+      NODE_ENV: production
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use newest Xcode on the runner
+        run: |
+          XC=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Generate native iOS project
+        run: npx expo prebuild -p ios --clean
+
+      - name: Build app (no code signing)
+        run: |
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace=$WS scheme=$SCHEME"
+          set -o pipefail
+          xcodebuild \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -200
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          echo "app=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry ciis-staff-unsigned.ipa Payload
+          ls -lh ciis-staff-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciis-staff-unsigned-ipa
+          path: ciis-staff-unsigned.ipa
+          retention-days: 30

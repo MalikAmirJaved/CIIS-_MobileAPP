@@ -10,12 +10,17 @@ on:
     branches: [master]
 
 concurrency:
-  group: ios-unsigned-${{ github.ref }}
+  group: ios-unsigned-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-latest
+    # macos-latest (arm64) often has no free capacity; try two runner types in parallel.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-26]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
       EXPO_PUBLIC_API_BASE_URL: https://pakistancustomsapp.clickmasters.pk
@@ -71,6 +76,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ciis-staff-unsigned-ipa
+          name: ciis-staff-unsigned-ipa-${{ matrix.runner }}
           path: ciis-staff-unsigned.ipa
           retention-days: 30

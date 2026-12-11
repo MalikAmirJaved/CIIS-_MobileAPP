@@ -52,7 +52,6 @@ jobs:
           WS=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
           echo "workspace=$WS scheme=$SCHEME"
-          set -o pipefail
           xcodebuild \
             -workspace "$WS" \
             -scheme "$SCHEME" \
@@ -63,7 +62,23 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | tail -200
+            build > xcodebuild.log 2>&1 || {
+              echo "::group::error lines"
+              grep -n -E "error:|error \(|: fatal|failed with exit code|did not produce" xcodebuild.log | head -150
+              echo "::endgroup::"
+              tail -120 xcodebuild.log
+              exit 1
+            }
+          tail -20 xcodebuild.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log-${{ matrix.runner }}
+          path: xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Package unsigned IPA
         run: |

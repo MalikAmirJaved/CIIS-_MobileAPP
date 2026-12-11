@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-26]
+        runner: [macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
@@ -43,6 +43,22 @@ jobs:
 
       - name: Install JS dependencies
         run: npm ci
+
+      - name: Let expo-modules-jsi build with Xcode 26 (CI only)
+        # Expo SDK 58's expo-modules-jsi is written for Xcode 27 (Swift 6.4). The free
+        # macOS runners that are actually available ship Xcode 26.x (Swift 6.2), where
+        # Swift 6 mode turns one "sending ... risks causing data races" check into an error.
+        # Swift 5 language mode reports it as a warning instead. Skipped on Xcode 27+.
+        run: |
+          MAJOR=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
+          F=node_modules/expo-modules-jsi/apple/Package.swift
+          if [ "$MAJOR" -lt 27 ]; then
+            grep -q 'swiftLanguageModes: \[.v6\]' "$F"
+            sed -i '' 's/swiftLanguageModes: \[.v6\]/swiftLanguageModes: [.v5]/' "$F"
+            grep -n 'swiftLanguageModes' "$F"
+          else
+            echo "Xcode $MAJOR: no patch needed"
+          fi
 
       - name: Generate native iOS project
         run: npx expo prebuild -p ios --clean
